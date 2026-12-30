@@ -1,6 +1,6 @@
-# Blog Writing Agent — Full-Stack App
+# Quillora — Blog Writing Agent
 
-Full-stack technical blog generator built around the exact LangGraph workflow from `campusx-official/blog-writing-agent` (`5_bwa_image.ipynb`):
+An AI agent platform which helps you to write blogs. Full-stack technical blog generator built around the exact LangGraph workflow from `campusx-official/blog-writing-agent` (`5_bwa_image.ipynb`):
 
 ```
 START → router ─┬─ (needs_research=True)  → research (Tavily → EvidencePack) ─► orchestrator
