@@ -1,14 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  ClerkProvider,
-  SignInButton,
-  SignedIn,
-  SignedOut,
-  UserButton,
-  useAuth,
-  useUser,
-} from '@clerk/clerk-react'
+import { ClerkProvider, Show, SignInButton, UserButton, useAuth, useUser } from '@clerk/react'
 import App from './App'
 import './index.css'
 
@@ -24,19 +16,27 @@ function ClerkAppShell() {
   const userLabel =
     user?.primaryEmailAddress?.emailAddress || user?.fullName || user?.username || 'Signed in'
 
+  const safeGetToken = async () => {
+    try {
+      return await getToken()
+    } catch {
+      return null
+    }
+  }
+
   return (
     <>
-      <SignedIn>
+      <Show when="signed-in">
         <App
           auth={{
-            getToken: () => getToken(),
+            getToken: safeGetToken,
             userLabel,
             clerkEnabled: true,
-            authControls: <UserButton afterSignOutUrl="/" />,
+            authControls: <UserButton />,
           }}
         />
-      </SignedIn>
-      <SignedOut>
+      </Show>
+      <Show when="signed-out">
         <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-6 text-center text-slate-100">
           <div className="card max-w-md p-8">
             <h1 className="text-xl font-semibold text-white">Blog Writing Agent</h1>
@@ -52,7 +52,7 @@ function ClerkAppShell() {
             </div>
           </div>
         </div>
-      </SignedOut>
+      </Show>
     </>
   )
 }

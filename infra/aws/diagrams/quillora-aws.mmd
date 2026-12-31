@@ -1,0 +1,47 @@
+flowchart TB
+    User["User (HTTPS)"]
+
+    subgraph AWS["AWS Cloud — QuilloraStack (Python CDK)"]
+        CF["CloudFront HTTPS<br/>default *.cloudfront.net<br/>SSE-safe: no cache / compress on /api"]
+        subgraph VPC["VPC 10.0.0.0/16"]
+            subgraph Public["Public Subnets (2 AZs)"]
+                ALB["Application Load Balancer<br/>idle timeout 3600s<br/>/api/* -> Backend, default -> Frontend"]
+                NAT["NAT Gateway (1, dev)"]
+            end
+            subgraph Private["Private App Subnets (2 AZs)"]
+                FE["ECS Fargate: Frontend nginx:80<br/>Vite SPA, BACKEND_UPSTREAM via Cloud Map"]
+                BE["ECS Fargate: Backend FastAPI:8000<br/>LangGraph + SSE, 512 CPU / 1024 MiB"]
+            end
+            subgraph Isolated["Isolated Data Subnets (2 AZs)"]
+                RDS["RDS PostgreSQL 16<br/>db.t4g.micro, encrypted, rds.force_ssl=1"]
+            end
+            VPCE["VPC Endpoints<br/>S3, ECR, Secrets Manager, CloudWatch Logs"]
+        end
+        SM["Secrets Manager<br/>RDS password + Groq/Tavily/Clerk/LangSmith keys"]
+        ECR["ECR Repositories<br/>quillora-dev-backend / quillora-dev-frontend"]
+        CW["CloudWatch<br/>Logs, CPU/5XX/storage alarms, SNS"]
+    end
+
+    Groq["Groq LLM"]
+    Tavily["Tavily Search"]
+    Clerk["Clerk Auth (JWKS)"]
+    LangSmith["LangSmith Tracing"]
+
+    User -->|HTTPS| CF
+    CF -->|/api/* and /*| ALB
+    ALB -->|default| FE
+    ALB -->|/api/*| BE
+    FE -->|backend.quillora.internal:8000| BE
+    BE -->|PostgreSQL TLS 5432| RDS
+    BE -->|read secrets at task start| SM
+    ECR -->|pull image| FE
+    ECR -->|pull image| BE
+    BE -->|HTTPS 443 via NAT| Groq
+    BE -->|HTTPS 443 via NAT| Tavily
+    BE -->|JWKS| Clerk
+    BE -->|traces| LangSmith
+    BE -->|logs / metrics| CW
+    FE -->|logs / metrics| CW
+    ALB -->|5XX alarms| CW
+    RDS -->|CPU / storage alarms| CW
+    NAT -.->|egress| VPCE

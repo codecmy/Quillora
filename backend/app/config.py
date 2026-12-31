@@ -29,10 +29,16 @@ class Settings(BaseSettings):
     clerk_jwks_url: str = ""
     dev_auth_bypass: bool = False
 
-    # Database (local Docker Postgres in dev, AWS RDS in prod)
-    database_url: str = (
-        "postgresql+psycopg://blogagent:blogagent_dev_password@localhost:5432/blogagent"
-    )
+    # Database (local Docker Postgres in dev, AWS RDS in prod).
+    # In ECS/Fargate, set DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD (injected from
+    # Secrets Manager) instead of DATABASE_URL so no password appears in task definitions.
+    database_url: str = ""
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "blogagent"
+    db_user: str = "blogagent"
+    db_password: str = ""
+    db_sslmode: str = "require"
 
     # Server
     backend_host: str = "0.0.0.0"
@@ -79,6 +85,23 @@ class Settings(BaseSettings):
         key = self.langsmith_api_key.strip().lower()
         placeholder = "your_langsmith_key" in key or "replace_me" in key
         return self.langsmith_tracing and bool(key) and not placeholder
+
+    @property
+    def resolved_database_url(self) -> str:
+        """Explicit DATABASE_URL wins; otherwise build it from discrete DB_* vars."""
+        if self.database_url.strip():
+            return self.database_url.strip()
+        if not self.db_password:
+            return ""
+        from urllib.parse import quote_plus
+
+        user = quote_plus(self.db_user)
+        password = quote_plus(self.db_password)
+        ssl = f"?sslmode={self.db_sslmode}" if self.db_sslmode else ""
+        return (
+            f"postgresql+psycopg://{user}:{password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}{ssl}"
+        )
 
     def resolved_jwks_url(self) -> str:
         if self.clerk_jwks_url.strip() and "replace_me" not in self.clerk_jwks_url:

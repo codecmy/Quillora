@@ -1,0 +1,45 @@
+// Paste into https://app.eraser.io -> New diagram -> Cloud Architecture -> Import/Paste DSL
+direction down
+
+User [icon: user, label: "User (HTTPS)"]
+
+AWS Cloud [icon: aws, label: "AWS Cloud - QuilloraStack"] {
+  Edge [icon: aws-cloudfront, label: "CloudFront HTTPS (default *.cloudfront.net)"]
+  VPC [icon: aws-vpc, label: "VPC 10.0.0.0/16"] {
+    Public Subnets [label: "Public Subnets (2 AZs)"] {
+      Alb [icon: aws-elastic-load-balancing, label: "Application Load Balancer (idle 3600s)"]
+      Nat [icon: aws-nat-gateway, label: "NAT Gateway (1, dev)"]
+    }
+    Private App Subnets [label: "Private App Subnets (2 AZs)"] {
+      Ecs Cluster [icon: aws-ecs, label: "ECS Cluster - Fargate"] {
+        Frontend [icon: aws-ecs, label: "Frontend nginx:80 (Vite SPA)"]
+        Backend [icon: aws-ecs, label: "Backend FastAPI:8000 (LangGraph)"]
+      }
+    }
+    Isolated Data Subnets [label: "Isolated Data Subnets (2 AZs)"] {
+      Rds [icon: aws-rds, label: "RDS PostgreSQL 16 (TLS, encrypted)"]
+    }
+    Vpc Endpoints [icon: aws-vpc, label: "VPC Endpoints: S3, ECR, Secrets Manager, Logs"]
+  }
+  Secrets [icon: aws-secrets-manager, label: "Secrets Manager (DB password + API keys)"]
+  Ecr [icon: aws-ecr, label: "ECR (backend + frontend images)"]
+  Monitoring [icon: aws-cloudwatch, label: "CloudWatch Logs, Alarms, SNS"]
+}
+
+Groq [icon: api, label: "Groq LLM"]
+Tavily [icon: api, label: "Tavily Search"]
+Clerk [icon: auth, label: "Clerk Auth (JWKS)"]
+LangSmith [icon: analytics, label: "LangSmith Observability"]
+
+User > Edge: HTTPS
+Edge > Alb: /api/* and /* (no cache for /api; SSE pass-through)
+Alb > Frontend: default route
+Alb > Backend: /api/* route
+Frontend > Backend: Cloud Map backend.quillora.internal:8000
+Backend > Rds: PostgreSQL TLS 5432
+Backend > Secrets: read secrets at task start
+Ecr > Frontend, Backend: pull container image
+Backend > Groq, Tavily, Clerk, LangSmith: HTTPS 443 via NAT
+Backend, Frontend > Monitoring: CloudWatch Logs and metrics
+Alb > Monitoring: target 5XX alarms
+Rds > Monitoring: CPU and storage alarms

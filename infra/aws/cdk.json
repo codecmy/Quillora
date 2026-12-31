@@ -1,0 +1,8 @@
+{
+  "app": "python app.py",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "deploy.ps1", "deploy.sh", "diagrams/*", ".venv/*", "cdk.out/*"]
+  },
+  "context": {}
+}

@@ -26,6 +26,10 @@ backend/storage/
 !plan.md
 !handover.md
 
+# AWS CDK
+cdk.out/
+cdk.context.json
+
 # IDE / OS
 .vscode/
 .idea/

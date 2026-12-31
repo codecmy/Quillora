@@ -15,13 +15,13 @@ class Base(DeclarativeBase):
 settings = get_settings()
 
 _engine_kwargs: dict = {"pool_pre_ping": True}
-if settings.database_url.startswith("sqlite"):
+if settings.resolved_database_url.startswith("sqlite"):
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
     _engine_kwargs["pool_size"] = 10
     _engine_kwargs["max_overflow"] = 20
 
-engine = create_engine(settings.database_url, **_engine_kwargs)
+engine = create_engine(settings.resolved_database_url, **_engine_kwargs)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
